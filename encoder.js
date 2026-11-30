@@ -1,5 +1,6 @@
 /**
  * Streaming QR Encoder
+ * Supports both plain text and binary files (music, video, images, documents).
  */
 const Encoder = (() => {
   let timer = null;
@@ -16,6 +17,7 @@ const Encoder = (() => {
     el.textContent = msg;
     el.classList.toggle("active", active);
   }
+
   function buildFrames(bytes, chunkSize, meta = { name: "message.txt", type: "text/plain", isFile: false }) {
     const chunks = [];
     for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -36,15 +38,67 @@ const Encoder = (() => {
         checksum = (checksum + chunk[j]) % 256;
       }
 
-      // Include file metadata in frame 0 so we don't waste space on every frame
-      const packet = { i, n: total, c: checksum, d: dataB64 };
+      const packet = {
+        i,
+        n: total,
+        c: checksum,
+        d: dataB64,
+      };
+
+      // Embed file metadata on frame 0
       if (i === 0) {
         packet.fn = meta.name;
         packet.mt = meta.type;
         packet.fl = meta.isFile ? 1 : 0;
       }
+
       return JSON.stringify(packet);
     });
+  }
+
+  function drawQR(text) {
+    const c = canvas();
+    if (!c) return;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, c.height);
+
+    if (typeof QRCode === "undefined") {
+      setStatus("Error: QRCode library did not load");
+      return;
+    }
+
+    QRCode.toCanvas(
+      c,
+      text,
+      {
+        width: c.width,
+        margin: 1,
+        errorCorrectionLevel: "L",
+        color: {
+          dark: "#000000",
+          light: "#ffffff",
+        },
+      },
+      (err) => {
+        if (err) {
+          console.error("QR generate error:", err);
+          setStatus("QR Error: " + err.message);
+        }
+      }
+    );
+  }
+
+  function tick() {
+    if (frames.length === 0) return;
+    if (typeof QRCode === "undefined") {
+      stop();
+      setStatus("Error: QRCode library did not load");
+      return;
+    }
+    drawQR(frames[frameIndex]);
+    setStatus(`Streaming frame ${frameIndex + 1} / ${frames.length}`, true);
+    frameIndex = (frameIndex + 1) % frames.length;
   }
 
   function startBytes(bytes, chunkSize, targetFps, meta) {
@@ -64,6 +118,14 @@ const Encoder = (() => {
     setStatus(`Streaming ${frames.length} frames @ ${fps} FPS`, true);
   }
 
+  function start(text, chunkSize, targetFps) {
+    const bytes = new TextEncoder().encode(text);
+    startBytes(bytes, chunkSize, targetFps, {
+      name: "message.txt",
+      type: "text/plain",
+      isFile: false,
+    });
+  }
 
   function stop() {
     if (timer) {
@@ -77,5 +139,5 @@ const Encoder = (() => {
     return timer !== null;
   }
 
-  return { start, stop, isRunning, drawQR };
+  return { start, startBytes, stop, isRunning, drawQR };
 })();
