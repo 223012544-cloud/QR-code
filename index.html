@@ -16,6 +16,9 @@
     <!-- ENCODER -->
     <section class="panel" id="encoder-panel">
       <h2>Encoder</h2>
+      <label for="file-input">Or choose a file (Audio, Video, Image, PDF…)</label>
+<input type="file" id="file-input" />
+<div class="file-info" id="file-info">Mode: Plain text</div>
       <label for="payload">Data to send</label>
       <textarea id="payload" rows="4" placeholder="Paste text or small file content here…">Hheshe Mbhemu.</textarea>
 
@@ -64,6 +67,10 @@
 
       <label for="result">Reassembled data</label>
       <textarea id="result" rows="5" readonly placeholder="Decoded payload will appear here…"></textarea>
+      <div id="media-output" class="media-output" hidden>
+  <a id="download-link" class="primary-btn" download>Download Received File</a>
+  <div id="media-preview"></div>
+</div>
     </section>
   </main>
 
