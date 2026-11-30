@@ -1,6 +1,6 @@
 /**
  * Self-contained Streaming QR Encoder (Zero external dependencies)
- * Generates standard QR codes (Versions 1-6, Error Correction L) directly on canvas.
+ * Generates standard QR codes (Versions 1-10, Error Correction L) directly on canvas.
  */
 const Encoder = (() => {
   let timer = null;
@@ -20,7 +20,8 @@ const Encoder = (() => {
 
   // Minimal QR Code Matrix Generator (Byte mode, EC Level L, Versions 1-10)
   const QRGen = (() => {
-    const EXP = new Uint8Array(512), LOG = new Uint8Array(256);
+    const EXP = new Uint8Array(512);
+    const LOG = new Uint8Array(256);
     for (let i = 0, x = 1; i < 255; i++) {
       EXP[i] = EXP[i + 255] = x;
       LOG[x] = i;
@@ -56,7 +57,7 @@ const Encoder = (() => {
       return res.slice(data.length);
     }
 
-    // Version capacities (EC Level L, Byte mode): [ver, totalCodewords, ecPerBlock, blocks, alignCoords]
+    // [ver, totalCodewords, ecPerBlock, numBlocks, alignmentCoords]
     const SPECS = [
       null,
       [1, 26, 7, 1, []],
@@ -78,7 +79,10 @@ const Encoder = (() => {
         const s = SPECS[v];
         const dataCap = s[1] - s[2] * s[3];
         const headerBytes = v <= 9 ? 2 : 3;
-        if (bytes.length + headerBytes <= dataCap) { spec = s; break; }
+        if (bytes.length + headerBytes <= dataCap) {
+          spec = s;
+          break;
+        }
       }
       if (!spec) throw new Error("Chunk too large for QR v1-10");
 
@@ -88,7 +92,9 @@ const Encoder = (() => {
 
       // Build bit stream
       const bits = [];
-      const pushBits = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1); };
+      const pushBits = (val, len) => {
+        for (let i = len - 1; i >= 0; i--) bits.push((val >> i) & 1);
+      };
       pushBits(4, 4); // Byte mode
       pushBits(bytes.length, ver <= 9 ? 8 : 16);
       bytes.forEach((b) => pushBits(b, 8));
@@ -102,12 +108,15 @@ const Encoder = (() => {
         cw[i] = b;
       }
       const pads = [0xec, 0x11];
-      for (let i = bits.length / 8, p = 0; i < dataCW; i++, p++) cw[i] = pads[p % 2];
+      for (let i = bits.length / 8, p = 0; i < dataCW; i++, p++) {
+        cw[i] = pads[p % 2];
+      }
 
       // Split into RS blocks & interleave
       const baseLen = Math.floor(dataCW / numBlocks);
       const extra = dataCW % numBlocks;
-      const dBlocks = [], eBlocks = [];
+      const dBlocks = [];
+      const eBlocks = [];
       let off = 0;
       for (let b = 0; b < numBlocks; b++) {
         const len = baseLen + (b >= numBlocks - extra ? 1 : 0);
@@ -119,24 +128,38 @@ const Encoder = (() => {
 
       const finalCW = [];
       for (let i = 0; i < baseLen + 1; i++) {
-        for (let b = 0; b < numBlocks; b++) if (i < dBlocks[b].length) finalCW.push(dBlocks[b][i]);
+        for (let b = 0; b < numBlocks; b++) {
+          if (i < dBlocks[b].length) finalCW.push(dBlocks[b][i]);
+        }
       }
       for (let i = 0; i < ecCW; i++) {
-        for (let b = 0; b < numBlocks; b++) finalCW.push(eBlocks[b][i]);
+        for (let b = 0; b < numBlocks; b++) {
+          finalCW.push(eBlocks[b][i]);
+        }
       }
 
       // Initialize grid (0=empty, 1=light, 2=dark, +4=reserved)
       const grid = Array.from({ length: size }, () => new Uint8Array(size));
       const setMod = (r, c, dark, res = true) => {
-        if (r >= 0 && r < size && c >= 0 && c < size) grid[r][c] = (dark ? 2 : 1) | (res ? 4 : 0);
+        if (r >= 0 && r < size && c >= 0 && c < size) {
+          grid[r][c] = (dark ? 2 : 1) | (res ? 4 : 0);
+        }
       };
 
       // Finder patterns + separators
       const drawFinder = (r0, c0) => {
         for (let r = -1; r <= 7; r++) {
           for (let c = -1; c <= 7; c++) {
-            const dark = r >= 0 && r <= 6 && c >= 0 && c <= 6 &&
-              (r === 0 || r === 6 || c === 0 || c === 6 || (r >= 2 && r <= 4 && c >= 2 && c <= 4));
+            const dark =
+              r >= 0 &&
+              r <= 6 &&
+              c >= 0 &&
+              c <= 6 &&
+              (r === 0 ||
+                r === 6 ||
+                c === 0 ||
+                c === 6 ||
+                (r >= 2 && r <= 4 && c >= 2 && c <= 4));
             setMod(r0 + r, c0 + c, dark);
           }
         }
@@ -148,10 +171,20 @@ const Encoder = (() => {
       // Alignment patterns
       for (const r of align) {
         for (const c of align) {
-          if ((r === 6 && c === 6) || (r === 6 && c === size - 7) || (r === size - 7 && c === 6)) continue;
+          if (
+            (r === 6 && c === 6) ||
+            (r === 6 && c === size - 7) ||
+            (r === size - 7 && c === 6)
+          ) {
+            continue;
+          }
           for (let dr = -2; dr <= 2; dr++) {
             for (let dc = -2; dc <= 2; dc++) {
-              setMod(r + dr, c + dc, Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0));
+              setMod(
+                r + dr,
+                c + dc,
+                Math.abs(dr) === 2 || Math.abs(dc) === 2 || (dr === 0 && dc === 0)
+              );
             }
           }
         }
@@ -166,7 +199,10 @@ const Encoder = (() => {
 
       // Reserve format & version info
       for (let i = 0; i < 9; i++) {
-        if (i !== 6) { setMod(8, i, false); setMod(i, 8, false); }
+        if (i !== 6) {
+          setMod(8, i, false);
+          setMod(i, 8, false);
+        }
       }
       for (let i = 0; i < 8; i++) {
         setMod(8, size - 1 - i, false);
@@ -182,7 +218,8 @@ const Encoder = (() => {
       }
 
       // Place data bits with mask 0 ((r + c) % 2 === 0)
-      let bitIdx = 0, up = true;
+      let bitIdx = 0;
+      let up = true;
       for (let col = size - 1; col > 0; col -= 2) {
         if (col === 6) col--;
         for (let step = 0; step < size; step++) {
@@ -191,9 +228,12 @@ const Encoder = (() => {
             const c = col - dc;
             if ((grid[r][c] & 4) === 0) {
               const byteIdx = bitIdx >> 3;
-              const bit = byteIdx < finalCW.length ? (finalCW[byteIdx] >> (7 - (bitIdx & 7))) & 1 : 0;
+              const bit =
+                byteIdx < finalCW.length
+                  ? (finalCW[byteIdx] >> (7 - (bitIdx & 7))) & 1
+                  : 0;
               bitIdx++;
-              const masked = bit ^ (((r + c) % 2 === 0) ? 1 : 0);
+              const masked = bit ^ ((r + c) % 2 === 0 ? 1 : 0);
               setMod(r, c, masked === 1, false);
             }
           }
@@ -201,7 +241,7 @@ const Encoder = (() => {
         up = !up;
       }
 
-      // Format info for EC Level L (01), Mask 0 (000) -> 111011111000100 (0x77c4)
+      // Format info for EC Level L (01), Mask 0 (000) -> 0x77c4
       const fmt = 0x77c4;
       for (let i = 0; i < 15; i++) {
         const bit = ((fmt >> i) & 1) === 1;
@@ -220,7 +260,8 @@ const Encoder = (() => {
         const vBits = VER_BITS[ver];
         for (let i = 0; i < 18; i++) {
           const bit = ((vBits >> i) & 1) === 1;
-          const r = Math.floor(i / 3), c = size - 11 + (i % 3);
+          const r = Math.floor(i / 3);
+          const c = size - 11 + (i % 3);
           setMod(r, c, bit);
           setMod(c, r, bit);
         }
@@ -247,7 +288,9 @@ const Encoder = (() => {
       const dataB64 = btoa(binary);
 
       let checksum = 0;
-      for (let j = 0; j < chunk.length; j++) checksum = (checksum + chunk[j]) % 256;
+      for (let j = 0; j < chunk.length; j++) {
+        checksum = (checksum + chunk[j]) % 256;
+      }
 
       return JSON.stringify({ i, n: total, c: checksum, d: dataB64 });
     });
@@ -285,28 +328,24 @@ const Encoder = (() => {
     if (frames.length === 0) return;
     drawQR(frames[frameIndex]);
     setStatus(`Streaming frame ${frameIndex + 1} / ${frames.length}`, true);
-    frameIndex = (frameIndex + 1) % frames.length;
-  }
-
-  function start(text, chunkSize, targetFps) {
-    stop();
-    fps = targetFps;
-    frames = buildFrames(text, chunkSize);
-    frameIndex = 0;
-
-    if (frames.length === 0) {
-      setStatus("Nothing to encode");
-      return;
-    }
-
-    tick();
-    const interval = Math.max(50, Math.round(1000 / fps));
-    timer = setInterval(tick, interval);
-    setStatus(`Streaming ${frames.length} frames @ ${fps} FPS`, true);
-  }
-
-  function stop() {
-    if (timer) {
+frameIndex = (frameIndex + 1) % frames.length;
+}
+function start(text, chunkSize, targetFps) {
+stop();
+fps = targetFps;
+frames = buildFrames(text, chunkSize);
+frameIndex = 0;
+if (frames.length === 0) {
+setStatus("Nothing to encode");
+return;
+}
+tick();
+const interval = Math.max(50, Math.round(1000 / fps));
+timer = setInterval(tick, interval);
+setStatus(Streaming ${frames.length} frames @ ${fps} FPS, true);
+}
+function stop() {
+if (timer) {
 clearInterval(timer);
 timer = null;
 }
