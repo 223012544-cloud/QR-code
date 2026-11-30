@@ -2,10 +2,9 @@
 
 :root {
   --bg-main: #060b19;
-  --bg-card: rgba(17, 25, 46, 0.78);
+  --bg-card: rgba(17, 25, 46, 0.8);
   --bg-input: #0a1022;
-  --border-subtle: rgba(148, 163, 184, 0.14);
-  --border-glow: rgba(56, 189, 248, 0.45);
+  --border-subtle: rgba(148, 163, 184, 0.16);
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --accent-blue: #3b82f6;
@@ -30,19 +29,18 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 2.5rem 1.25rem;
+  padding: 2.25rem 1.25rem;
   line-height: 1.5;
 }
 
-/* Header */
 header {
   text-align: center;
-  margin-bottom: 2.25rem;
-  max-width: 680px;
+  margin-bottom: 2rem;
+  max-width: 720px;
 }
 
 header h1 {
-  font-size: clamp(1.75rem, 3.5vw, 2.35rem);
+  font-size: clamp(1.7rem, 3.5vw, 2.3rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   background: linear-gradient(135deg, #ffffff 20%, #38bdf8 65%, #34d399 100%);
@@ -53,10 +51,9 @@ header h1 {
 .subtitle {
   color: var(--text-secondary);
   font-size: 0.95rem;
-  margin-top: 0.45rem;
+  margin-top: 0.4rem;
 }
 
-/* Main Grid */
 main {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
@@ -65,7 +62,6 @@ main {
   max-width: 1100px;
 }
 
-/* Glass Panels */
 .panel {
   background: var(--bg-card);
   backdrop-filter: blur(16px);
@@ -75,47 +71,72 @@ main {
   padding: 1.75rem;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 0.95rem;
   box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.6);
-  transition: border-color 0.25s ease, transform 0.25s ease;
-}
-
-.panel:hover {
-  border-color: rgba(148, 163, 184, 0.26);
 }
 
 .panel h2 {
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--text-primary);
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
   padding-bottom: 0.6rem;
   border-bottom: 1px solid var(--border-subtle);
 }
 
 label {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-secondary);
 }
 
-/* Textareas */
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+input[type="file"] {
+  flex: 1;
+  background-color: var(--bg-input);
+  color: #cbd5e1;
+  border: 1px dashed rgba(56, 189, 248, 0.35);
+  border-radius: 10px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+input[type="file"]::file-selector-button {
+  background: #1e293b;
+  color: #f8fafc;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 0.35rem 0.75rem;
+  margin-right: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.file-info {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+  color: #38bdf8;
+}
+
 textarea {
   width: 100%;
   background-color: var(--bg-input);
   color: #f1f5f9;
   border: 1px solid var(--border-subtle);
   border-radius: 12px;
-  padding: 0.85rem 1rem;
+  padding: 0.8rem 0.95rem;
   font-family: 'JetBrains Mono', monospace;
-  font-size: 0.85rem;
-  line-height: 1.55;
+  font-size: 0.84rem;
+  line-height: 1.5;
   resize: vertical;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 textarea:focus {
@@ -124,7 +145,6 @@ textarea:focus {
   box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.18);
 }
 
-/* Sliders */
 .controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -139,7 +159,7 @@ textarea:focus {
 .controls label {
   text-transform: none;
   letter-spacing: normal;
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 500;
   color: #cbd5e1;
 }
@@ -158,21 +178,20 @@ input[type="range"] {
   cursor: pointer;
 }
 
-/* Buttons */
 .btn-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.65rem;
+  gap: 0.6rem;
 }
 
 button {
-  padding: 0.65rem 1.15rem;
+  padding: 0.62rem 1.1rem;
   border-radius: 10px;
   border: 1px solid var(--border-subtle);
   background-color: #1e293b;
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 0.875rem;
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -181,10 +200,6 @@ button {
 button:hover:not(:disabled) {
   background-color: #334155;
   transform: translateY(-1px);
-}
-
-button:active:not(:disabled) {
-  transform: translateY(0);
 }
 
 button.primary {
@@ -204,7 +219,6 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Status Pill */
 .status {
   display: inline-flex;
   align-items: center;
@@ -248,14 +262,6 @@ button:disabled {
   box-shadow:
     0 12px 30px rgba(0, 0, 0, 0.45),
     0 0 0 4px rgba(255, 255, 255, 0.08);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.scooter-stage:hover {
-  transform: scale(1.015);
-  box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.55),
-    0 0 24px rgba(56, 189, 248, 0.25);
 }
 
 .scooter-img {
@@ -294,7 +300,6 @@ button:disabled {
   border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--border-subtle);
-  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.85);
 }
 
 video {
@@ -304,9 +309,35 @@ video {
   display: block;
 }
 
-/* Footer */
+/* Media Output & Download */
+.media-output {
+  background: rgba(10, 16, 34, 0.7);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  border-radius: 12px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.media-output[hidden] {
+  display: none;
+}
+
+.download-btn {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+  padding: 0.6rem 1rem;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent-emerald), #059669);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
 footer {
-  margin-top: 2.5rem;
+  margin-top: 2.25rem;
   color: #64748b;
   font-size: 0.8rem;
   text-align: center;
