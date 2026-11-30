@@ -3,30 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Streaming QR Encoder & Decoder</title>
+  <title>Ubuqili Buyaphela QR Transfer</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header>
-    <h1>Ubuqili Buyaphela QR Encoder and Decoder</h1>
-    <p class="subtitle">Encode data into rapidly changing QR codes · Decode the stream</p>
+    <h1>Ubuqili Buyaphela QR Transfer</h1>
+    <p class="subtitle">Encode text, audio, video &amp; files into QR streams · Decode optically</p>
   </header>
 
   <main>
     <!-- ENCODER -->
     <section class="panel" id="encoder-panel">
       <h2>Encoder</h2>
-      <label for="file-input">Or choose a file (Audio, Video, Image, PDF…)</label>
-<input type="file" id="file-input" />
-<div class="file-info" id="file-info">Mode: Plain text</div>
-      <label for="payload">Data to send</label>
-      <textarea id="payload" rows="4" placeholder="Paste text or small file content here…">Hheshe Mbhemu.</textarea>
+
+      <label for="file-input">Send a file (Music, Video, Image, PDF)</label>
+      <div class="file-row">
+        <input type="file" id="file-input" />
+        <button type="button" id="clear-file" hidden>Clear File</button>
+      </div>
+      <div class="file-info" id="file-info">Mode: Plain text</div>
+
+      <label for="payload">Or type text to send</label>
+      <textarea id="payload" rows="4" placeholder="Paste text here…">Hello from Ubuqili Buyaphela QR Transfer! This message will be split across multiple QR frames.</textarea>
 
       <div class="controls">
         <label>Frame rate: <span id="fps-label">6</span> FPS</label>
         <input type="range" id="fps" min="2" max="12" value="6" />
-        <label>Chunk size (bytes): <span id="chunk-label">80</span></label>
-        <input type="range" id="chunk-size" min="40" max="120" value="80" />
+        <label>Chunk size (bytes): <span id="chunk-label">100</span></label>
+        <input type="range" id="chunk-size" min="40" max="300" value="100" />
       </div>
 
       <div class="btn-row">
@@ -36,12 +41,11 @@
 
       <div class="status" id="encode-status">Ready</div>
 
-      <!-- Visual that MUST look like the provided sticker-on-scooter -->
+      <!-- Scooter sticker stage -->
       <div class="scooter-stage" id="scooter-stage">
         <img src="scooter.png" alt="Scooter" class="scooter-img" id="scooter-img" />
         <div class="qr-sticker" id="qr-sticker">
-          <canvas id="qr-canvas" width="180" height="180"></canvas>
-          <div class="scan-me">Scan me!</div>
+          <canvas id="qr-canvas" width="144" height="144"></canvas>
         </div>
       </div>
     </section>
@@ -49,11 +53,12 @@
     <!-- DECODER -->
     <section class="panel" id="decoder-panel">
       <h2>Decoder</h2>
-      <p class="hint">Point your camera at the changing QR codes (or use another device/tab).</p>
+      <p class="hint">Point your camera at the changing QR codes (or use Loopback Test without a camera).</p>
 
       <div class="btn-row">
         <button id="start-camera" class="primary">Start Camera</button>
         <button id="stop-camera" disabled>Stop Camera</button>
+        <button id="loopback-decode">Loopback Test</button>
         <button id="reset-decode">Reset</button>
       </div>
 
@@ -66,27 +71,26 @@
       <div class="progress" id="progress">Chunks: 0 / ?</div>
 
       <label for="result">Reassembled data</label>
-      <textarea id="result" rows="5" readonly placeholder="Decoded payload will appear here…"></textarea>
+      <textarea id="result" rows="4" readonly placeholder="Decoded text or file summary will appear here…"></textarea>
+
+      <!-- Media player & download output for received files -->
       <div id="media-output" class="media-output" hidden>
-  <a id="download-link" class="primary-btn" download>Download Received File</a>
-  <div id="media-preview"></div>
-</div>
+        <a id="download-link" class="download-btn" download>Download Received File</a>
+        <div id="media-preview"></div>
+      </div>
     </section>
   </main>
 
   <footer>
-    <small>Prototype · Web browser · Chunked QR stream with sequence numbers + checksums</small>
+    <small>Ubuqili Buyaphela QR Transfer · Chunked optical stream with sequence numbers + checksums</small>
   </footer>
 
-  <!-- QR generation (local first, with automatic CDN fallback) -->
-  <script src="qrcode.min.js" onerror="this.onerror=null;this.src='https://unpkg.com';"></script>
-  <!-- QR decoding (local first, with automatic CDN fallback) -->
-  <script src="jsQR.min.js" onerror="this.onerror=null;this.src='https://unpkg.com';"></script>
+  <!-- QR generation & decoding libraries -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.1/qrcode.min.js"></script>
   <script src="https://cloudflare.com"></script>
+
   <script src="encoder.js"></script>
   <script src="decoder.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
-
