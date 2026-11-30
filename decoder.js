@@ -1,23 +1,26 @@
 /**
  * Streaming QR Decoder
- * Uses camera + jsQR to collect sequenced chunks and reassemble.
+ * Reassembles plain text or binary files (audio, video, images, documents) and renders previews.
  */
-
 const Decoder = (() => {
   let stream = null;
   let animId = null;
-  let collected = new Map(); // index -> { data: Uint8Array, checksum }
+  let loopbackTimer = null;
+  let collected = new Map();
   let expectedTotal = null;
   let lastScan = 0;
+  let fileMeta = { name: "message.txt", type: "text/plain", isFile: false };
 
   const video = () => document.getElementById("video");
   const scanCanvas = () => document.getElementById("scan-canvas");
+  const qrCanvas = () => document.getElementById("qr-canvas");
   const statusEl = () => document.getElementById("decode-status");
   const progressEl = () => document.getElementById("progress");
   const resultEl = () => document.getElementById("result");
 
   function setStatus(msg, active = false) {
     const el = statusEl();
+    if (!el) return;
     el.textContent = msg;
     el.classList.toggle("active", active);
   }
@@ -25,22 +28,28 @@ const Decoder = (() => {
   function updateProgress() {
     const got = collected.size;
     const total = expectedTotal ?? "?";
-    progressEl().textContent = `Chunks: ${got} / ${total}`;
+    if (expectedTotal !== null && got < expectedTotal) {
+      const missing = [];
+      for (let i = 0; i < expectedTotal; i++) {
+        if (!collected.has(i)) missing.push(i + 1);
+      }
+      const previewMissing = missing.slice(0, 6).join(", ") + (missing.length > 6 ? "…" : "");
+      progressEl().textContent = `Chunks: ${got} / ${total} (Waiting for: ${previewMissing})`;
+    } else {
+      progressEl().textContent = `Chunks: ${got} / ${total}`;
+    }
   }
 
   function tryReassemble() {
     if (expectedTotal === null || collected.size < expectedTotal) return false;
 
-    // Verify we have every index 0..n-1
     for (let i = 0; i < expectedTotal; i++) {
       if (!collected.has(i)) return false;
     }
 
-    // Concatenate in order
     const parts = [];
     for (let i = 0; i < expectedTotal; i++) {
       const item = collected.get(i);
-      // Optional: re-check checksum
       let sum = 0;
       item.data.forEach((b) => (sum = (sum + b) % 256));
       if (sum !== item.checksum) {
@@ -58,9 +67,36 @@ const Decoder = (() => {
       offset += p.length;
     }
 
-    const text = new TextDecoder().decode(combined);
-    resultEl().value = text;
+    const blob = new Blob([combined], { type: fileMeta.type || "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+
+    if (fileMeta.isFile) {
+      resultEl().value = `[Binary File Received: ${fileMeta.name} (${totalLen} bytes)]`;
+      const outBox = document.getElementById("media-output");
+      const dlLink = document.getElementById("download-link");
+      const preview = document.getElementById("media-preview");
+
+      if (outBox && dlLink && preview) {
+        outBox.hidden = false;
+        dlLink.href = url;
+        dlLink.download = fileMeta.name || "received-file";
+        dlLink.textContent = `Download ${fileMeta.name} (${(totalLen / 1024).toFixed(1)} KB)`;
+
+        preview.innerHTML = "";
+        if (fileMeta.type.startsWith("audio/")) {
+          preview.innerHTML = `<audio controls src="${url}" style="width:100%;margin-top:8px;"></audio>`;
+        } else if (fileMeta.type.startsWith("video/")) {
+          preview.innerHTML = `<video controls src="${url}" style="width:100%;max-height:240px;margin-top:8px;"></video>`;
+        } else if (fileMeta.type.startsWith("image/")) {
+          preview.innerHTML = `<img src="${url}" alt="Received" style="max-width:100%;border-radius:8px;margin-top:8px;" />`;
+        }
+      }
+    } else {
+      resultEl().value = new TextDecoder().decode(combined);
+    }
+
     setStatus(`Complete! Recovered ${totalLen} bytes`, true);
+    stopLoopback();
     return true;
   }
 
@@ -85,16 +121,17 @@ const Decoder = (() => {
     ctx.drawImage(v, 0, 0, w, h);
     const imageData = ctx.getImageData(0, 0, w, h);
 
-    const code = jsQR(imageData.data, imageData.width, imageData.height, {
-      inversionAttempts: "dontInvert",
-    });
+    if (typeof jsQR !== "undefined") {
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: "dontInvert",
+      });
 
-    if (code && code.data) {
-      const now = performance.now();
-      // Throttle identical rapid scans a little
-      if (now - lastScan > 80) {
-        lastScan = now;
-        handlePayload(code.data);
+      if (code && code.data) {
+        const now = performance.now();
+        if (now - lastScan > 60) {
+          lastScan = now;
+          handlePayload(code.data);
+        }
       }
     }
 
@@ -106,7 +143,7 @@ const Decoder = (() => {
     try {
       obj = JSON.parse(raw);
     } catch {
-      return; // not our format
+      return;
     }
 
     if (
@@ -122,18 +159,24 @@ const Decoder = (() => {
     if (expectedTotal === null) {
       expectedTotal = n;
     } else if (expectedTotal !== n) {
-      // Different stream started — reset
       collected.clear();
       expectedTotal = n;
       resultEl().value = "";
     }
 
-    if (collected.has(i)) {
-      updateProgress();
-      return; // already have it
+    if (i === 0 && obj.fn) {
+      fileMeta = {
+        name: obj.fn,
+        type: obj.mt || "application/octet-stream",
+        isFile: obj.fl === 1,
+      };
     }
 
-    // Decode base64 back to bytes
+    if (collected.has(i)) {
+      updateProgress();
+      return;
+    }
+
     try {
       const binary = atob(d);
       const bytes = new Uint8Array(binary.length);
@@ -143,20 +186,22 @@ const Decoder = (() => {
       collected.set(i, { data: bytes, checksum: c });
       updateProgress();
       setStatus(`Got chunk ${i + 1}/${n}`, true);
-
-      if (tryReassemble()) {
-        // keep collecting in case of later frames, but we have the data
-      }
+      tryReassemble();
     } catch (e) {
       console.warn("Chunk decode error", e);
     }
   }
 
   async function startCamera() {
+    stopLoopback();
     if (stream) return;
     try {
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: {
+          facingMode: "environment",
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
         audio: false,
       });
       const v = video();
@@ -181,17 +226,50 @@ const Decoder = (() => {
       stream = null;
     }
     const v = video();
-    v.srcObject = null;
+    if (v) v.srcObject = null;
     setStatus("Camera off");
   }
 
+  function startLoopback() {
+    stopCamera();
+    stopLoopback();
+    if (typeof jsQR === "undefined") {
+      setStatus("Error: jsQR library did not load");
+      return;
+    }
+    setStatus("Loopback active – reading encoder canvas…", true);
+    loopbackTimer = setInterval(() => {
+      const src = qrCanvas();
+      if (!src) return;
+      const ctx = src.getContext("2d", { willReadFrequently: true });
+      const imageData = ctx.getImageData(0, 0, src.width, src.height);
+      const code = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: "dontInvert",
+      });
+      if (code && code.data) {
+        handlePayload(code.data);
+      }
+    }, 40);
+  }
+
+  function stopLoopback() {
+    if (loopbackTimer) {
+      clearInterval(loopbackTimer);
+      loopbackTimer = null;
+    }
+  }
+
   function reset() {
+    stopLoopback();
     collected.clear();
     expectedTotal = null;
+    fileMeta = { name: "message.txt", type: "text/plain", isFile: false };
     resultEl().value = "";
+    const outBox = document.getElementById("media-output");
+    if (outBox) outBox.hidden = true;
     updateProgress();
     setStatus(stream ? "Camera active – waiting for stream" : "Camera off");
   }
 
-  return { startCamera, stopCamera, reset };
+  return { startCamera, stopCamera, startLoopback, stopLoopback, reset };
 })();
