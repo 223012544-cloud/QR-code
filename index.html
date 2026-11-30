@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Streaming QR Encoder & Decoder</title>
+  <link rel="stylesheet" href="styles.css" />
+  <!-- QR generation -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <!-- QR decoding -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Streaming QR Transfer</h1>
+    <p class="subtitle">Encode data into rapidly changing QR codes · Decode the stream</p>
+  </header>
+
+  <main>
+    <!-- ENCODER -->
+    <section class="panel" id="encoder-panel">
+      <h2>Encoder</h2>
+      <label for="payload">Data to send</label>
+      <textarea id="payload" rows="4" placeholder="Paste text or small file content here…">Hello from the streaming QR prototype! This message will be split across multiple QR frames.</textarea>
+
+      <div class="controls">
+        <label>Frame rate: <span id="fps-label">6</span> FPS</label>
+        <input type="range" id="fps" min="2" max="12" value="6" />
+        <label>Chunk size (bytes): <span id="chunk-label">80</span></label>
+        <input type="range" id="chunk-size" min="40" max="120" value="80" />
+      </div>
+
+      <div class="btn-row">
+        <button id="start-encode" class="primary">Start Stream</button>
+        <button id="stop-encode" disabled>Stop</button>
+      </div>
+
+      <div class="status" id="encode-status">Ready</div>
+
+      <!-- Visual that MUST look like the provided sticker-on-scooter -->
+      <div class="scooter-stage" id="scooter-stage">
+        <img src="scooter.png" alt="Scooter" class="scooter-img" id="scooter-img" />
+        <div class="qr-sticker" id="qr-sticker">
+          <canvas id="qr-canvas" width="180" height="180"></canvas>
+          <div class="scan-me">Scan me!</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DECODER -->
+    <section class="panel" id="decoder-panel">
+      <h2>Decoder</h2>
+      <p class="hint">Point your camera at the changing QR codes (or use another device/tab).</p>
+
+      <div class="btn-row">
+        <button id="start-camera" class="primary">Start Camera</button>
+        <button id="stop-camera" disabled>Stop Camera</button>
+        <button id="reset-decode">Reset</button>
+      </div>
+
+      <div class="camera-wrap">
+        <video id="video" playsinline autoplay muted></video>
+        <canvas id="scan-canvas" hidden></canvas>
+      </div>
+
+      <div class="status" id="decode-status">Camera off</div>
+      <div class="progress" id="progress">Chunks: 0 / ?</div>
+
+      <label for="result">Reassembled data</label>
+      <textarea id="result" rows="5" readonly placeholder="Decoded payload will appear here…"></textarea>
+    </section>
+  </main>
+
+  <footer>
+    <small>Prototype · Web browser · Chunked QR stream with sequence numbers + checksums</small>
+  </footer>
+
+  <script src="encoder.js"></script>
+  <script src="decoder.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
