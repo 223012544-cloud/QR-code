@@ -70,13 +70,17 @@ const Encoder = (() => {
     );
   }
 
-  function tick() {
+    function tick() {
     if (frames.length === 0) return;
+    if (typeof QRCode === "undefined") {
+      stop();
+      setStatus("Error: QRCode library did not load");
+      return;
+    }
     drawQR(frames[frameIndex]);
     setStatus(`Streaming frame ${frameIndex + 1} / ${frames.length}`, true);
     frameIndex = (frameIndex + 1) % frames.length;
   }
-
   function start(text, chunkSize, targetFps) {
     stop();
     fps = targetFps;
